@@ -248,6 +248,57 @@ CREATE TABLE IF NOT EXISTS event_rsvps (
     created_at  TEXT    NOT NULL,
     PRIMARY KEY (event_id, user_id)
 );
+
+/* ── نظرسنجی ──
+   یک نظرسنجی = یک پیام در همان گفتگو (file_type='poll') به‌علاوهٔ این دو جدول.
+   گزینه‌ها عمداً JSON هستند نه جدولِ جدا: نظرسنجی تغییرناپذیر است، شمارشش
+   فقط چند عدد است، و لایهٔ MQTT هم همان JSON را روی یک تاپیک retained می‌گذارد.
+   رأی با «شمارهٔ گزینه» ثبت می‌شود — چون گزینه‌ها هرگز عوض نمی‌شوند، شماره‌ها
+   پایدارند. */
+
+CREATE TABLE IF NOT EXISTS polls (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    message_id  INTEGER REFERENCES messages(id) ON DELETE CASCADE,
+    question    TEXT    NOT NULL,
+    options     TEXT    NOT NULL,          /* JSON: ["بله","نه"] */
+    multi       INTEGER NOT NULL DEFAULT 0,/* ۱ = چند گزینه هم‌زمان */
+    closed      INTEGER NOT NULL DEFAULT 0,
+    creator_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at  TEXT    NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS poll_votes (
+    poll_id     INTEGER NOT NULL REFERENCES polls(id) ON DELETE CASCADE,
+    option_idx  INTEGER NOT NULL,
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at  TEXT    NOT NULL,
+    PRIMARY KEY (poll_id, option_idx, user_id)
+);
+
+/* ── تاریخچهٔ تماس ──
+   عمداً سمت کلاینت ثبت می‌شود تا در هر دو حالت کار کند: سرورِ نود و MQTT بدون
+   سرور. فقط «تماس‌گیرنده» ثبت می‌کند تا یک تماس دو بار نوشته نشود.
+
+   ولی برای هر تماس **دو ردیف** نوشته می‌شود: یکی به نام هر طرف، با viewer_id.
+   دلیلش پاک‌کردن است. با یک ردیفِ مشترک، «پاک‌کردن تاریخچهٔ من» ردیف را می‌برد
+   و تاریخچهٔ طرف مقابل هم خالی می‌شود — یعنی دادهٔ کسی که هیچ کار نکرده.
+   دو ردیف یعنی هرکس فقط ردیفِ خودش را دارد و پاک می‌کند.
+
+   direction و status هم از همان‌جا تعیین می‌شوند: «بی‌پاسخ» برای گیرنده
+   missed است و برای تماس‌گیرنده cancelled. */
+
+CREATE TABLE IF NOT EXISTS calls (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    viewer_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    peer_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    direction    TEXT    NOT NULL DEFAULT 'out', /* out = من زنگ زدم | in = به من زنگ زدند */
+    kind         TEXT    NOT NULL DEFAULT 'audio', /* audio | video */
+    status       TEXT    NOT NULL DEFAULT 'missed',/* missed|answered|rejected|busy|cancelled|failed */
+    duration_sec INTEGER NOT NULL DEFAULT 0,
+    logged_by    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at   TEXT    NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_calls_viewer ON calls(viewer_id, peer_id, created_at);
 `;
 
 /* ───────── ابزار زمان ───────── */

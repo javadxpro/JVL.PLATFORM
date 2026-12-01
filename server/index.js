@@ -41,6 +41,23 @@ function startServer(options = {}) {
         console.log(`  آپلودها: ${Config.uploads.root}\n`);
     });
 
+    /*
+     * پورت اشغال — رایج‌ترین شکستِ «اجرای دوم»: سرور قبلی هنوز زنده است.
+     * بدون این هندلر کاربر یک stack trace خامِ EADDRINUSE می‌بیند که هیچ نمی‌گوید
+     * مشکل از کجاست. اینجا به‌جایش راه‌حل می‌دهیم.
+     */
+    server.on('error', (err) => {
+        if (err && err.code === 'EADDRINUSE') {
+            console.error(`\n  ✖ پورت ${port} اشغال است — احتمالاً یک سرور دیگر هنوز باز است.`);
+            console.error('    راه‌حل:');
+            console.error('      · سرور قبلی را ببند (Ctrl+C در همان پنجره)، یا');
+            console.error(`      · با پورت دیگر اجرا کن:  PORT=${port + 1} npm start`);
+            console.error(`      · پیدا کردنش:  ${process.platform === 'win32' ? `netstat -ano | findstr :${port}` : `lsof -i :${port}`}\n`);
+            process.exit(1);
+        }
+        throw err;
+    });
+
     const shutdown = () => {
         clearInterval(pruner);
         rt.reset();

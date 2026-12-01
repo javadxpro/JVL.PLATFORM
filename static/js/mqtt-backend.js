@@ -138,6 +138,8 @@
     const cache = new Map();
     /** پیام‌های چت (گذرا، فقط در حافظهٔ همین مرورگر) */
     const msgCache = [];
+    /** تاریخچهٔ تماس — هم گذرا، به همان دلیلِ پیام‌ها */
+    const callLog = [];
     const listeners = { state: new Set() };
 
     function onStateChange(fn) { listeners.state.add(fn); return () => listeners.state.delete(fn); }
@@ -404,6 +406,14 @@
                 publish(`${P()}/evt/dm/${event.m.sender_id}`,
                     { t: 'ack', by: myId, mids: [event.m.id] }, { retain: false });
             }
+        } else if (event.t === 'poll') {
+            /* رأی یا بستنِ نظرسنجی از طرف دیگر گفتگو — نتیجه را جایگزین می‌کنیم،
+               چون فرستنده کل شمارش را با خودش می‌فرستد و بازسازی‌اش لازم نیست */
+            const m = msgCache.find(x => x.id === event.message_id);
+            if (m && m.poll && event.poll) {
+                m.poll.closed = !!event.poll.closed;
+                socketEmit('poll_updated', { message_id: event.message_id, poll: event.poll });
+            }
         } else if (event.t === 'edit') {
             const m = msgCache.find(x => x.id === event.message_id);
             if (m) { m.content = event.content; m.edited_at = event.edited_at; }
@@ -648,7 +658,8 @@
     function serializeMessage(m) {
         const reply = m.reply_to_id ? msgCache.find(x => x.id === m.reply_to_id) : null;
         const sender = findUser(m.sender_id);
-        return {
+        const self = me();
+        const out = {
             id: m.id, sender_id: m.sender_id,
             sender_name: sender ? sender.full_name : (m.sender_name || 'کاربر'),
             sender_username: sender ? sender.username : '',
@@ -661,6 +672,97 @@
             reply_sender_name: reply ? (findUser(reply.sender_id) || {}).full_name || '' : (m.reply_sender_name || ''),
             pinned: !!m.pinned, forwarded: !!m.forwarded, seen: !!m.seen,
             edited_at: m.edited_at || null, timestamp: m.timestamp
+        };
+        /* نظرسنجی روی همان پیام سوار است؛ شکلِ پاسخ با سمت سرور یکی است */
+        if (m.file_type === 'poll' && m.poll) out.poll = pollView(m, self ? self.id : null);
+        return out;
+    }
+
+    /**
+     * نمای نظرسنجی از دیدِ یک کاربر.
+     *
+     * رأی‌ها در m.poll_votes نگه داشته می‌شوند: { userId: [شمارهٔ گزینه] }.
+     * چون پیام‌های چت در حالت MQTT گذرا هستند، نظرسنجی هم همان‌قدر می‌ماند —
+     * این دقیقاً همان رفتارِ خودِ تاریخچهٔ چت است، نه یک استثنا.
+     */
+    function pollView(m, myId) {
+        const p = m.poll;
+        const options = Array.isArray(p.options) ? p.options : [];
+        const votes = m.poll_votes || {};
+        const counts = options.map(() => 0);
+        const voters = Object.keys(votes);
+        for (const uid of voters) {
+            for (const idx of votes[uid]) {
+                if (idx >= 0 && idx < counts.length) counts[idx] += 1;
+            }
+        }
+        return {
+            id: p.id,
+            question: p.question,
+            options,
+            counts,
+            total: counts.reduce((a, b) => a + b, 0),
+            voters: voters.length,
+            multi: !!p.multi,
+            closed: !!p.closed,
+            creator_id: p.creator_id,
+            created_at: p.created_at,
+            my_votes: myId && votes[myId] ? votes[myId] : []
+        };
+    }
+
+    /** نظرسنجی را با شناسه‌اش در حافظهٔ پیام‌ها پیدا می‌کند */
+    function findPollMessage(pollId) {
+        return msgCache.find(m => m.file_type === 'poll' && m.poll && String(m.poll.id) === String(pollId)) || null;
+    }
+
+    /* ── تماس ── */
+
+    /** همان فهرست بستهٔ سمت سرور؛ هر چیز دیگری 'missed' می‌شود */
+    const CALL_STATUSES = new Set(['missed', 'answered', 'rejected', 'busy', 'cancelled', 'failed']);
+    function normalizeCallStatus(raw) {
+        const s = String(raw || '').toLowerCase();
+        return CALL_STATUSES.has(s) ? s : 'missed';
+    }
+
+    /** «بی‌پاسخ» از دو زاویه دو اسم دارد — همان قاعدهٔ سمت سرور */
+    function callStatusForViewer(status, direction) {
+        if (status !== 'missed') return status;
+        return direction === 'out' ? 'cancelled' : 'missed';
+    }
+
+    /**
+     * یک تماس = دو ردیف، یکی به نام هر طرف (viewer_id).
+     *
+     * مثل سمت سرور: با یک ردیفِ مشترک، پاک‌کردنِ تاریخچهٔ من دادهٔ طرف مقابل را
+     * هم می‌برد. اینجا هم هرکس فقط ردیفِ خودش را دارد.
+     */
+    function pushCallRows({ callerId, calleeId, kind, status, durationSec, createdAt }) {
+        const rows = [];
+        for (const [viewerId, peerId, direction] of [
+            [callerId, calleeId, 'out'],
+            [calleeId, callerId, 'in']
+        ]) {
+            const row = {
+                id: newId(), viewer_id: viewerId, peer_id: peerId, direction,
+                kind, status: callStatusForViewer(status, direction),
+                duration_sec: durationSec, created_at: createdAt
+            };
+            callLog.push(row);
+            rows.push(row);
+        }
+        return rows;
+    }
+
+    function serializeCall(c) {
+        const peer = findUser(c.peer_id);
+        return {
+            id: c.id, viewer_id: c.viewer_id, peer_id: c.peer_id,
+            direction: c.direction, kind: c.kind, status: c.status,
+            duration_sec: c.duration_sec, created_at: c.created_at,
+            peer_name: peer ? peer.full_name : '',
+            peer_username: peer ? peer.username : '',
+            peer_avatar: peer ? peer.avatar || null : null
         };
     }
 
@@ -1706,6 +1808,170 @@
         for (const d of eventRsvps(ev.id)) publish(`${P()}/ersvp/${ev.id}/${d.suffix.split('/')[1]}`, null);
         eventsChanged(ev.id);
         return ok({ success: true, message: 'رویداد حذف شد' });
+    });
+
+    /* ───────── نظرسنجی ─────────
+       نظرسنجی یک پیام است و روی همان msgCache سوار می‌شود. رأی‌ها در
+       m.poll_votes نگه داشته می‌شوند و با یک رویدادِ غیر retained به بقیهٔ
+       طرفین گفتگو می‌روند — چون خودِ تاریخچهٔ چت هم در این حالت گذراست. */
+
+    route('POST', '/create_poll', async (p, body) => {
+        const e = needAuth(); if (e) return e;
+        const self = me();
+        const question = String((body && body.question) || '').trim().slice(0, 200);
+        if (!question) return err('سؤال نظرسنجی لازم است');
+
+        let raw = body && body.options;
+        if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch { return err('گزینه‌ها معتبر نیستند'); } }
+        if (!Array.isArray(raw)) return err('گزینه‌ها معتبر نیستند');
+        const options = [];
+        for (const item of raw) {
+            const text = String(item || '').trim().slice(0, 120);
+            if (text && !options.includes(text)) options.push(text);
+        }
+        if (options.length < 2 || options.length > 10) return err('بین ۲ تا ۱۰ گزینهٔ یکتا لازم است');
+
+        const groupId = body && body.group_id ? Number(body.group_id) : null;
+        const receiverId = body && body.receiver_id ? Number(body.receiver_id) : null;
+        if (groupId) {
+            if (!isGroupMember(groupId, self.id)) return err('عضو این گروه نیستی', 403);
+        } else if (receiverId) {
+            if (receiverId === self.id) return err('نمی‌توانی به خودت پیام بدهی');
+            if (!findUser(receiverId)) return err('گیرنده پیدا نشد', 404);
+        } else return err('مقصد نظرسنجی مشخص نیست');
+
+        const m = {
+            id: newId(), sender_id: self.id, receiver_id: groupId ? null : receiverId,
+            group_id: groupId, content: question, media: null,
+            file_type: 'poll', file_name: null, reply_to_id: null,
+            pinned: false, forwarded: false, seen: false, timestamp: now(),
+            poll: {
+                id: newId(), question, options,
+                multi: !!(body && body.multi), closed: false,
+                creator_id: self.id, created_at: now()
+            },
+            poll_votes: {}
+        };
+        msgCache.push(m);
+        const payload = { m };
+        if (groupId) emitToGroup(groupId, 'msg', payload);
+        else emitToUsers([receiverId, self.id], 'msg', payload);
+        socketEmit('new_message', serializeMessage(m));
+        return ok({ success: true, message: serializeMessage(m), poll: pollView(m, self.id) });
+    });
+
+    route('GET', '/poll/:id', async p => {
+        const e = needAuth(); if (e) return e;
+        const m = findPollMessage(p.id);
+        if (!m) return err('نظرسنجی پیدا نشد', 404);
+        return ok({ success: true, poll: pollView(m, me().id) });
+    });
+
+    route('POST', '/poll_vote/:id', async (p, body) => {
+        const e = needAuth(); if (e) return e;
+        const self = me();
+        const m = findPollMessage(p.id);
+        if (!m) return err('نظرسنجی پیدا نشد', 404);
+        if (m.poll.closed) return err('این نظرسنجی بسته شده');
+
+        const idx = Number(body && body.option);
+        if (!Number.isInteger(idx) || idx < 0 || idx >= m.poll.options.length) return err('گزینهٔ نامعتبر');
+
+        if (!m.poll_votes) m.poll_votes = {};
+        const mine = m.poll_votes[self.id] || [];
+        const at = mine.indexOf(idx);
+        if (at >= 0) {
+            /* دوبار زدن روی همان گزینه = پس‌گرفتن رأی */
+            mine.splice(at, 1);
+        } else {
+            if (!m.poll.multi) mine.length = 0;
+            mine.push(idx);
+        }
+        if (mine.length) m.poll_votes[self.id] = mine;
+        else delete m.poll_votes[self.id];
+
+        const view = pollView(m, self.id);
+        broadcastPoll(m, view);
+        return ok({ success: true, poll: view });
+    });
+
+    route('POST', '/close_poll/:id', async p => {
+        const e = needAuth(); if (e) return e;
+        const self = me();
+        const m = findPollMessage(p.id);
+        if (!m) return err('نظرسنجی پیدا نشد', 404);
+        if (m.poll.creator_id !== self.id) return err('فقط سازندهٔ نظرسنجی می‌تواند ببنددش', 403);
+        m.poll.closed = true;
+        const view = pollView(m, self.id);
+        broadcastPoll(m, view);
+        return ok({ success: true, poll: view });
+    });
+
+    /** نتیجهٔ تازه را به طرفین گفتگو می‌فرستد و در همین مرورگر هم اعمال می‌کند */
+    function broadcastPoll(m, view) {
+        const payload = { message_id: m.id, poll: view };
+        if (m.group_id) emitToGroup(m.group_id, 'poll', payload);
+        else emitToUsers([m.receiver_id, m.sender_id], 'poll', payload);
+        socketEmit('poll_updated', payload);
+    }
+
+    /* ───────── تاریخچهٔ تماس ─────────
+       گذرا و فقط در حافظهٔ همین مرورگر — همان رفتارِ تاریخچهٔ چت در این حالت.
+       تماس روی یک بروکر عمومی نباید ماندگار شود، وگرنه «کی به کی زنگ زد»
+       برای هر مشترکِ تاپیک # readable می‌شود. */
+
+    route('POST', '/log_call', async (p, body) => {
+        const e = needAuth(); if (e) return e;
+        const self = me();
+        const peer = Number(body && body.peer_id);
+        if (!peer) return err('طرف تماس مشخص نیست');
+        if (peer === self.id) return err('تماس با خودت ثبت نمی‌شود');
+        if (!findUser(peer)) return err('کاربر پیدا نشد', 404);
+
+        const duration = Math.floor(Math.max(0, Math.min(24 * 3600, Number(body && body.duration_sec) || 0)));
+        const status = duration > 0 ? 'answered' : normalizeCallStatus(body && body.status);
+        const [mine] = pushCallRows({
+            callerId: self.id, calleeId: peer,
+            kind: String(body && body.kind) === 'video' ? 'video' : 'audio',
+            status, durationSec: duration, createdAt: now()
+        });
+        return ok({ success: true, call: serializeCall(mine) });
+    });
+
+    route('GET', '/call_history', async (p, body, meta) => {
+        const e = needAuth(); if (e) return e;
+        const self = me();
+        const q = (meta && meta.query) || {};
+        const peer = Number(q.peer);
+        const limit = Math.min(200, Math.max(1, Number(q.limit) || 100));
+        const list = callLog
+            .filter(c => c.viewer_id === self.id)
+            .filter(c => !peer || c.peer_id === peer)
+            .slice()
+            .reverse()                       /* تازه‌ترین اول، مثل سمت سرور */
+            .slice(0, limit)
+            .map(serializeCall);
+        return ok(list);
+    });
+
+    route('DELETE', '/call_history/:id', async p => {
+        const e = needAuth(); if (e) return e;
+        const self = me();
+        const i = callLog.findIndex(c => String(c.id) === String(p.id));
+        if (i < 0) return err('این تماس در تاریخچه نیست', 404);
+        if (callLog[i].viewer_id !== self.id) return err('این تماس مال تو نیست', 403);
+        callLog.splice(i, 1);
+        return ok({ success: true });
+    });
+
+    route('DELETE', '/call_history', async () => {
+        const e = needAuth(); if (e) return e;
+        const self = me();
+        let deleted = 0;
+        for (let i = callLog.length - 1; i >= 0; i--) {
+            if (callLog[i].viewer_id === self.id) { callLog.splice(i, 1); deleted++; }
+        }
+        return ok({ success: true, deleted });
     });
 
     route('POST', '/api/admin/ban_user/:id', async (p, body) => {

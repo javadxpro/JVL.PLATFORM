@@ -53,6 +53,32 @@ function getMessage(id) {
     return serializeMessage(getDb().get(`${MSG_SELECT} WHERE m.id = ?`, id));
 }
 
+/**
+ * درج یک پیام خام.
+ *
+ * در services است نه در routes/chat.js، چون نظرسنجی هم یک پیام می‌سازد و
+ * تکرارِ این تابع یعنی دو جا که باید با هم عوض شوند.
+ */
+function insertMessage({ sender_id, receiver_id, group_id, content, file, file_type, reply_to_id, forwarded }) {
+    const db = getDb();
+    const { lastId } = db.run(
+        `INSERT INTO messages
+            (sender_id, receiver_id, group_id, content, file_path, file_name, file_type, reply_to_id, forwarded, seen, timestamp)
+         VALUES (?,?,?,?,?,?,?,?,?,0,?)`,
+        sender_id,
+        receiver_id || null,
+        group_id || null,
+        content || '',
+        file ? file.file_path : null,
+        file ? file.file_name : null,
+        (file && file.file_type) || file_type || null,
+        reply_to_id || null,
+        forwarded ? 1 : 0,
+        now()
+    );
+    return getMessage(lastId);
+}
+
 /** شرکت‌کنندگان یک گفتگو (برای انتشار رویداد) */
 function participantsOf(msg) {
     const db = getDb();
@@ -199,10 +225,76 @@ function pushNotification(userId, actorId, type, postId = null) {
     return lastId;
 }
 
+/* ───────── نظرسنجی ───────── */
+
+/**
+ * یک ردیفِ polls را به شکلِ پاسخ می‌برد.
+ *
+ * @param {number[]} myVotes شمارهٔ گزینه‌هایی که خودم رأی داده‌ام
+ */
+function serializePoll(row, votes, myVotes) {
+    let options = [];
+    try { options = JSON.parse(row.options || '[]'); } catch { options = []; }
+    if (!Array.isArray(options)) options = [];
+
+    const counts = options.map(() => 0);
+    for (const v of votes) {
+        if (v.option_idx >= 0 && v.option_idx < counts.length) counts[v.option_idx] += 1;
+    }
+    return {
+        id: row.id,
+        question: row.question,
+        options,
+        counts,
+        /* رأی چندگانه = یک نفر چند رأی؛ «شرکت‌کننده» با رأی شمرده نمی‌شود */
+        total: counts.reduce((a, b) => a + b, 0),
+        voters: new Set(votes.map(v => v.user_id)).size,
+        multi: !!row.multi,
+        closed: !!row.closed,
+        creator_id: row.creator_id,
+        created_at: row.created_at,
+        my_votes: myVotes
+    };
+}
+
+/**
+ * به پیام‌هایی که file_type='poll' هستند فیلدِ `poll` را می‌چسباند.
+ *
+ * عمداً دسته‌ای است (دو کوئری برای کل فهرست) نه یکی‌یکی: فهرست پیام‌ها هر بار
+ * که چت باز می‌شود خوانده می‌شود و N+1 روی گوشی با دیتابیسِ محلی محسوس است.
+ * پیام‌های بی‌نظرسنجی دست‌نخورده برمی‌گردند.
+ */
+function attachPolls(messages, meId) {
+    if (!Array.isArray(messages) || !messages.length) return messages;
+    const pollMsgs = messages.filter(m => m && m.file_type === 'poll' && m.id);
+    if (!pollMsgs.length) return messages;
+
+    const db = getDb();
+    const ids = pollMsgs.map(m => m.id);
+    const ph = ids.map(() => '?').join(',');
+    const rows = db.all(`SELECT * FROM polls WHERE message_id IN (${ph})`, ...ids);
+    if (!rows.length) return messages;
+
+    const pollIds = rows.map(r => r.id);
+    const ph2 = pollIds.map(() => '?').join(',');
+    const votes = db.all(`SELECT * FROM poll_votes WHERE poll_id IN (${ph2})`, ...pollIds);
+
+    for (const row of rows) {
+        const mine = votes.filter(v => v.poll_id === row.id);
+        const target = pollMsgs.find(m => m.id === row.message_id);
+        if (!target) continue;
+        target.poll = serializePoll(row, mine, mine.filter(v => v.user_id === meId).map(v => v.option_idx));
+    }
+    return messages;
+}
+
 module.exports = {
     MSG_SELECT,
     serializeMessage,
     getMessage,
+    insertMessage,
+    serializePoll,
+    attachPolls,
     participantsOf,
     emitToConversation,
     deleteMessageRow,

@@ -9,7 +9,7 @@ const Config = require('../config');
 const { getDb, now } = require('../db');
 const { requireAuth } = require('../auth');
 const {
-    MSG_SELECT, getMessage, serializeMessage, participantsOf,
+    MSG_SELECT, getMessage, serializeMessage, participantsOf, insertMessage, attachPolls,
     emitToConversation, deleteMessageRow
 } = require('../services');
 const { uploadOne, commit, multerErrorHandler } = require('../storage');
@@ -30,7 +30,7 @@ router.get('/messages/:me/:peer', requireAuth, (req, res) => {
          ORDER BY m.timestamp ASC, m.id ASC`,
         me, peer, peer, me
     );
-    res.json(rows.map(serializeMessage));
+    res.json(attachPolls(rows.map(serializeMessage), me));
 });
 
 router.get('/group_messages/:gid', requireAuth, (req, res) => {
@@ -47,30 +47,12 @@ router.get('/group_messages/:gid', requireAuth, (req, res) => {
          ON CONFLICT(user_id, group_id) DO UPDATE SET last_read_at = excluded.last_read_at`,
         req.user.id, gid, now()
     );
-    res.json(rows.map(serializeMessage));
+    res.json(attachPolls(rows.map(serializeMessage), req.user.id));
 });
 
 /* ───────── ارسال ───────── */
 
-function insertMessage({ sender_id, receiver_id, group_id, content, file, reply_to_id, forwarded }) {
-    const db = getDb();
-    const { lastId } = db.run(
-        `INSERT INTO messages
-            (sender_id, receiver_id, group_id, content, file_path, file_name, file_type, reply_to_id, forwarded, seen, timestamp)
-         VALUES (?,?,?,?,?,?,?,?,?,0,?)`,
-        sender_id,
-        receiver_id || null,
-        group_id || null,
-        content || '',
-        file ? file.file_path : null,
-        file ? file.file_name : null,
-        file ? file.file_type : null,
-        reply_to_id || null,
-        forwarded ? 1 : 0,
-        now()
-    );
-    return getMessage(lastId);
-}
+/* insertMessage در services.js است چون نظرسنجی هم پیام می‌سازد */
 
 router.post('/send_message', requireAuth, uploadOne, multerErrorHandler, (req, res) => {
     const db = getDb();

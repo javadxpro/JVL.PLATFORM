@@ -1035,3 +1035,131 @@ test('کشف گروه عمومی در اکسپلور: ساخت، جست‌وجو
         15000, 'وضعیت عضویت باید در UI دیده شود');
     assert.ok(!boxText().includes('پیوستن'), 'بعد از عضویت دکمهٔ پیوستن نماند');
 });
+
+/* ═══════════ نظرسنجی (کلاینتِ واقعی) ═══════════ */
+
+test('نظرسنجی: ساخت از مودال، رسیدن به گیرنده، رأی‌دادن و به‌روزرسانی زنده', async () => {
+    const [a, b] = await twoLoggedIn('brz-poll', ['parsa', 'roja']);
+    const roja = await userId(a, 'parsa') && await userId(a, 'roja');
+
+    /* گفتگو را با همان تابعی باز می‌کنیم که خودِ UI صدا می‌زند */
+    a.win.openChatWith(roja);
+    await settle(400);
+
+    /* دقیقاً مسیری که کاربر با مودال می‌رود */
+    a.win.openPollModal();
+    assert.ok(a.win.document.getElementById('pollModal').classList.contains('active'),
+        'مودال نظرسنجی باید باز شود');
+    a.win.document.getElementById('pollQuestion').value = 'ناهار چی بخوریم؟';
+    /*
+     * گزینه‌ها را دقیقاً مثل کاربر می‌دهیم: مقدار در input و شلیک رویداد.
+     * از راهِ متغیرِ `pollDraftOptions` نمی‌شود — `let` سطح بالا روی window
+     * نمی‌نشیند. این روش سیم‌کشیِ oninput را هم آزمایش می‌کند.
+     */
+    const setOpt = (i, val) => {
+        const input = a.win.document.querySelectorAll('#pollOptions input')[i];
+        input.value = val;
+        input.dispatchEvent(new a.win.Event('input'));
+    };
+    setOpt(0, 'کباب');
+    setOpt(1, 'پیتزا');
+    a.win.addPollOption();                      /* همان دکمهٔ «+ گزینهٔ دیگر» */
+    setOpt(2, 'قرمه');
+    a.win.submitPoll();
+
+    /* فرستنده باید حباب نظرسنجی را ببیند */
+    await waitFor(() => a.win.document.querySelector('.poll-box'), 12000, 'حباب نظرسنجی سمت فرستنده');
+    const box = a.win.document.querySelector('.poll-box');
+    assert.match(box.textContent, /ناهار چی بخوریم/, 'سؤال باید نشان داده شود');
+    assert.match(box.textContent, /کباب/, 'گزینه‌ها باید نشان داده شوند');
+
+    /* گیرنده هم گفتگو را باز می‌کند تا پیام‌هایش رندر شوند */
+    const parsa = await userId(b, 'parsa');
+    b.win.openChatWith(parsa);
+    await waitFor(() => b.win.document.querySelector('.poll-box'), 15000, 'حباب نظرسنجی سمت گیرنده');
+
+    /* گیرنده رأی می‌دهد — با همان تابعی که کلیک روی گزینه صدا می‌زند */
+    const pollId = Number(b.win.document.querySelector('.poll-box').id.replace('poll-', ''));
+    b.win.votePoll(pollId, 1);
+
+    /* و فرستنده باید بدون رفرش، شمارشِ تازه را ببیند */
+    await waitFor(() => {
+        const t = a.win.document.querySelector('.poll-box').textContent;
+        return /۱ نفر/.test(t) || /1 نفر/.test(t);
+    }, 15000, 'به‌روزرسانی زندهٔ شمارش سمت فرستنده');
+
+    /* پس‌گرفتن رأی با دوبار زدن روی همان گزینه */
+    await b.win.votePoll(pollId, 1);
+    await waitFor(() => {
+        const t = b.win.document.querySelector('.poll-box').textContent;
+        return /۰ نفر/.test(t) || /0 نفر/.test(t);
+    }, 15000, 'پس‌گرفتن رأی باید شمارش را صفر کند');
+
+    assert.deepEqual(a.errors, [], 'خطا: ' + a.errors.join(' | '));
+    assert.deepEqual(b.errors, [], 'خطا: ' + b.errors.join(' | '));
+});
+
+test('نظرسنجی بدون گفتگوی باز، پیام روشن می‌دهد و مودال را باز نمی‌کند', async () => {
+    const [a] = await twoLoggedIn('brz-poll-nochat', ['shayan']);
+    a.win.openPollModal();
+    assert.ok(!a.win.document.getElementById('pollModal').classList.contains('active'),
+        'مودال نباید بدون مقصد باز شود');
+    assert.deepEqual(a.errors, [], 'خطا: ' + a.errors.join(' | '));
+});
+
+/* ═══════════ تاریخچهٔ تماس (کلاینتِ واقعی) ═══════════ */
+
+test('تاریخچهٔ تماس: ثبت، فهرست در مودال، و پاک‌کردنِ مستقل', async () => {
+    const [a, b] = await twoLoggedIn('brz-calls', ['kaveh', 'simin']);
+    const simin = await userId(a, 'simin');
+
+    /* سه نتیجهٔ متفاوت — همان مسیرِ API که کلاینت صدا می‌زند */
+    await a.win.fetch('/log_call', { method: 'POST', body: JSON.stringify({ peer_id: simin, kind: 'audio', duration_sec: 95 }) });
+    await a.win.fetch('/log_call', { method: 'POST', body: JSON.stringify({ peer_id: simin, kind: 'video', status: 'missed' }) });
+    await a.win.fetch('/log_call', { method: 'POST', body: JSON.stringify({ peer_id: simin, kind: 'audio', status: 'rejected' }) });
+
+    /* مودال را با همان دکمهٔ UI باز می‌کنیم */
+    a.win.openChatWith(simin);
+    await settle(300);
+    a.win.openCallLog();
+    assert.ok(a.win.document.getElementById('callLogModal').classList.contains('active'),
+        'مودال تاریخچه باید باز شود');
+
+    await waitFor(() => a.win.document.querySelectorAll('.call-row').length === 3, 12000,
+        'سه ردیف تماس باید فهرست شود');
+    const text = a.win.document.getElementById('callLogList').textContent;
+    assert.match(text, /برقرار شد/, 'تماسِ وصل‌شده باید برچسب درست داشته باشد');
+    assert.match(text, /لغو شد/, 'بی‌پاسخ از دیدِ تماس‌گیرنده «لغو شد» است');
+    assert.match(text, /رد شد/, 'ردشده باید دیده شود');
+    /* faDuration عمداً ۹۵ ثانیه را «۱ دقیقه و ۳۵ ثانیه» می‌نویسد */
+    assert.match(text, /دقیقه و \d+ ثانیه/, 'مدت باید به دقیقه و ثانیه نشان داده شود');
+
+    /*
+     * در حالت MQTT تاریخچهٔ تماس عمداً مرورگر-محلی است (docs/MQTT.md، محدودیت ۲):
+     * «کی به کی زنگ زد» روی بروکر عمومی نباید منتشر شود. پس مرورگر دوم ردیفی
+     * ندارد و این انتظارِ درست است، نه باگ. رفتارِ دو-زاویه‌ایِ واقعی در حالت
+     * REST است و tests/calls.test.js همان را می‌سنجد.
+     */
+    b.win.openCallLog();
+    await waitFor(() => /هنوز تماسی ثبت نشده/.test(b.win.document.getElementById('callLogList').textContent),
+        12000, 'در حالت MQTT مرورگر دوم تاریخچهٔ خودش را دارد');
+
+    /* پاک‌کردنِ یکی، فقط همان را می‌برد */
+    a.win.openCallLog();
+    await waitFor(() => a.win.document.querySelectorAll('.call-row').length === 3, 12000,
+        'فهرست من باید برگردد');
+    const firstId = Number(a.win.document.querySelector('.call-row .cr-del')
+        .getAttribute('onclick').match(/\d+/)[0]);
+    await a.win.deleteCallEntry(firstId);
+    await waitFor(() => a.win.document.querySelectorAll('.call-row').length === 2, 12000,
+        'بعد از حذف باید دو ردیف بماند');
+
+    /* پاک‌کردنِ همه */
+    a.win.confirm = () => true;
+    await a.win.clearCallHistory();
+    await waitFor(() => /هنوز تماسی ثبت نشده/.test(a.win.document.getElementById('callLogList').textContent),
+        12000, 'تاریخچهٔ من باید خالی شود');
+
+    assert.deepEqual(a.errors, [], 'خطا: ' + a.errors.join(' | '));
+    assert.deepEqual(b.errors, [], 'خطا: ' + b.errors.join(' | '));
+});

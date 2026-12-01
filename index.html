@@ -260,6 +260,50 @@ svg.ic { flex-shrink:0; }
 .msg-reply .r-name { font-weight:800; font-size:10px; color:var(--primary-light); display:block; }
 .message.sent .r-name { color:#fff; }
 .fwd-label { font-size:9.5px; opacity:.65; display:flex; align-items:center; gap:4px; margin-bottom:3px; }
+
+/* ── نظرسنجی ── */
+.poll-box { margin-top:7px; min-width:230px; max-width:330px; border-radius:12px; overflow:hidden;
+  background:rgba(0,0,0,.14); border:1px solid rgba(255,255,255,.13); }
+.poll-q { font-weight:800; font-size:12.5px; padding:9px 11px 7px; line-height:1.5; }
+.poll-opts { display:flex; flex-direction:column; }
+.poll-opt { position:relative; padding:8px 11px; cursor:pointer; font-size:12px; display:flex;
+  align-items:center; gap:7px; border-top:1px solid rgba(255,255,255,.08); transition:background .15s; }
+.poll-opt:hover { background:rgba(255,255,255,.07); }
+.poll-opt.closed { cursor:default; }
+.poll-opt.closed:hover { background:transparent; }
+.poll-opt .po-bar { position:absolute; inset:0 auto 0 0; width:0; background:rgba(255,255,255,.16);
+  transition:width .3s ease; z-index:0; }
+.poll-opt.mine .po-bar { background:rgba(var(--primary-rgb, 99,102,241),.34); }
+.poll-opt .po-tick, .poll-opt .po-text, .poll-opt .po-num { position:relative; z-index:1; }
+.poll-opt .po-tick { width:12px; font-weight:900; font-size:11px; }
+.poll-opt .po-text { flex:1; word-break:break-word; line-height:1.4; }
+.poll-opt .po-num { font-size:10px; opacity:.75; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.poll-foot { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 11px;
+  font-size:10px; opacity:.72; border-top:1px solid rgba(255,255,255,.08); }
+.poll-close { background:none; border:none; color:var(--primary-light); font-size:10px; cursor:pointer;
+  font-weight:700; padding:2px 4px; }
+.poll-close:hover { text-decoration:underline; }
+.poll-edit { display:flex; flex-direction:column; gap:6px; margin-bottom:8px; }
+.poll-edit-row { display:flex; gap:6px; align-items:center; }
+.poll-edit-row input { flex:1; }
+.poll-del { background:var(--surface-2); border:1px solid var(--border-2); color:var(--text-2);
+  width:28px; height:28px; border-radius:8px; cursor:pointer; font-size:15px; line-height:1; flex-shrink:0; }
+.poll-del:hover { color:#ef4444; border-color:#ef4444; }
+.sm-btn { font-size:11px; padding:6px 11px; }
+
+/* ── تاریخچهٔ تماس ── */
+.call-log { display:flex; flex-direction:column; }
+.call-row { display:flex; align-items:center; gap:10px; padding:10px 12px; border-bottom:1px solid var(--border); }
+.call-row .cr-ic { width:30px; height:30px; border-radius:50%; display:flex; align-items:center;
+  justify-content:center; flex-shrink:0; background:var(--surface-2); font-size:14px; }
+.call-row.missed .cr-ic { background:rgba(239,68,68,.16); }
+.call-row .cr-body { flex:1; min-width:0; }
+.call-row .cr-name { font-size:13px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.call-row .cr-sub { font-size:10.5px; color:var(--text-2); display:flex; align-items:center; gap:5px; }
+.call-row.missed .cr-sub { color:#ef4444; }
+.call-row .cr-del { background:none; border:none; color:var(--text-2); cursor:pointer; font-size:15px; padding:4px; }
+.call-row .cr-del:hover { color:#ef4444; }
+.call-log-empty { text-align:center; padding:26px 16px; color:var(--text-2); font-size:12px; }
 .msg-meta { display:flex; align-items:center; gap:5px; justify-content:flex-end; margin-top:2px; }
 .msg-meta .edited { font-size:9px; opacity:.6; }
 /* ── کانال ── */
@@ -682,6 +726,9 @@ svg.ic { flex-shrink:0; }
                                 <button class="icon-btn sm" id="btnCallVideo" title="تماس تصویری" onclick="startCall(true)">
                                     <svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
                                 </button>
+                                <button class="icon-btn sm" title="تاریخچهٔ تماس" onclick="openCallLog()">
+                                    <svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                                </button>
                                 <button class="icon-btn sm" title="اطلاعات گفتگو" onclick="openCurrentChatInfo()">
                                     <svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
                                 </button>
@@ -745,6 +792,9 @@ svg.ic { flex-shrink:0; }
                             </button>
                             <button class="icon-btn" title="ضبط ویس" id="voiceRecBtn" onclick="toggleVoiceRecord()">
                                 <svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
+                            </button>
+                            <button class="icon-btn" title="نظرسنجی" onclick="openPollModal()">
+                                <svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="20" x2="6" y2="13"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="18" y1="20" x2="18" y2="9"/><line x1="2" y1="20" x2="22" y2="20"/></svg>
                             </button>
                             <input type="file" id="chatFileInput" style="display:none;" onchange="sendFile()">
                             <input type="text" id="chatMessageInput" placeholder="پیامت رو بنویس..." oninput="handleTypingEmit()" onkeypress="if(event.key==='Enter') sendMessage()">
@@ -1110,6 +1160,35 @@ svg.ic { flex-shrink:0; }
     </div>
 </div>
 
+<div class="modal" id="pollModal">
+    <div class="modal-body">
+        <h3>📊 نظرسنجی</h3>
+        <div class="field">
+            <input type="text" id="pollQuestion" maxlength="200" placeholder="سؤال، مثلاً «ناهار چی بخوریم؟»">
+        </div>
+        <div id="pollOptions" class="poll-edit"></div>
+        <button class="btn btn-outline sm-btn" onclick="addPollOption()">+ گزینهٔ دیگر</button>
+        <label style="display:flex; align-items:center; gap:7px; font-size:12px; color:var(--text-2); margin:10px 0;">
+            <input type="checkbox" id="pollMulti"> هرکس بتواند چند گزینه بزند
+        </label>
+        <div class="m-actions">
+            <button class="btn" onclick="submitPoll()">ارسال</button>
+            <button class="btn btn-outline" onclick="closePollModal()">انصراف</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal" id="callLogModal">
+    <div class="modal-body">
+        <h3>📞 تماس‌ها</h3>
+        <div class="call-log" id="callLogList"></div>
+        <div class="m-actions">
+            <button class="btn btn-outline sm-btn" onclick="clearCallHistory()">پاک‌کردن همه</button>
+            <button class="btn btn-outline" onclick="closeModals()">بستن</button>
+        </div>
+    </div>
+</div>
+
 <div class="modal" id="editProfileModal">
     <div class="modal-body">
         <h3>✏️ ویرایش پروفایل</h3>
@@ -1234,7 +1313,7 @@ svg.ic { flex-shrink:0; }
 
 <script>
 /* ═══════════ وضعیت سراسری ═══════════ */
-const APP_VERSION = '4.0.0';   // باید با Config.app_version در backend/config.py یکی باشد (تست: tests/test_cli.py)
+const APP_VERSION = '4.0.0';   // باید با Config.app_version در server/config.js یکی باشد (تست: tests/api.test.js)
 const MB = 1024 * 1024;
 const LIMITS = { image: 5 * MB, video: 10 * MB, file: 50 * MB };
 
@@ -1601,6 +1680,11 @@ function connectSocket() {
         if (document.getElementById('exploreTab').classList.contains('active')) loadExplore();
     });
     /*
+     * رأی تازه یا بستن نظرسنجی. فقط همان جعبه از نو کشیده می‌شود، نه کل فهرست
+     * پیام‌ها — وگرنه جای پیمایش می‌پرد و اگر کاربر وسطِ خواندن باشد اذیت می‌شود.
+     */
+    socket.on('poll_updated', (d) => { if (d && d.poll) repaintPoll(d.poll); });
+    /*
      * تیک دوم: پیام به دستگاه گیرنده رسیده. فقط همان حباب‌هایی که
      * شناسه‌شان آمده به‌روز می‌شوند، نه کل لیست.
      */
@@ -1922,6 +2006,225 @@ function loadMessages(keepScroll) {
         apiFetch(`/seen_messages/${selectedUserId}`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({me: currentUser.id}) });
     }
 }
+/* ───────── نظرسنجی ───────── */
+
+/**
+ * HTML یک نظرسنجی.
+ *
+ * رأی خودم با کلاس mine مشخص می‌شود تا کاربر بداند چه زده. درصدها از
+ * «شمار رأی» حساب می‌شوند نه از «شمار رأی‌دهنده»، چون در نظرسنجی چندگانه
+ * یک نفر چند رأی دارد و جمع درصدها بالای ۱۰۰ می‌شود — که درست است و
+ * در پاورقی با «شرکت‌کننده» توضیح داده می‌شود.
+ */
+function pollHTML(p) {
+    const total = p.total || 0;
+    const mine = Array.isArray(p.my_votes) ? p.my_votes : [];
+    const opts = (p.options || []).map((text, i) => {
+        const n = (p.counts && p.counts[i]) || 0;
+        const pct = total ? Math.round((n / total) * 100) : 0;
+        const isMine = mine.includes(i);
+        return `<div class="poll-opt${isMine ? ' mine' : ''}${p.closed ? ' closed' : ''}"
+                     onclick="votePoll(${Number(p.id)}, ${i})" title="${p.closed ? 'نظرسنجی بسته شده' : (isMine ? 'پس‌گرفتن رأی' : 'رأی بده')}">
+            <span class="po-bar" style="width:${pct}%"></span>
+            <span class="po-tick">${isMine ? '✓' : ''}</span>
+            <span class="po-text">${esc(text)}</span>
+            <span class="po-num">${n} · ${pct}٪</span>
+        </div>`;
+    }).join('');
+
+    const mineCreator = currentUser && p.creator_id == currentUser.id;
+    const closeBtn = (mineCreator && !p.closed)
+        ? `<button class="poll-close" onclick="closePoll(${Number(p.id)})">بستن</button>` : '';
+    const state = p.closed ? '🔒 بسته شده' : '📊 باز';
+
+    return `<div class="poll-box" id="poll-${Number(p.id)}">
+        <div class="poll-q">${esc(p.question || '')}</div>
+        <div class="poll-opts">${opts}</div>
+        <div class="poll-foot">
+            <span>${state} · ${p.voters || 0} نفر · ${total} رأی${p.multi ? ' (چندگانه)' : ''}</span>
+            ${closeBtn}
+        </div>
+    </div>`;
+}
+
+/** جایگزین‌کردن درجا، تا فهرست پیام‌ها از نو ساخته نشود و جای پیمایش نپرد */
+function repaintPoll(poll) {
+    if (!poll) return;
+    const box = document.getElementById('poll-' + Number(poll.id));
+    if (!box) return;
+    const wrap = document.createElement('div');
+    wrap.innerHTML = pollHTML(poll);
+    const fresh = wrap.firstChild;
+    if (fresh) box.replaceWith(fresh);
+}
+
+async function votePoll(pollId, idx) {
+    try {
+        const r = await apiFetch('/poll_vote/' + pollId, { method: 'POST', body: JSON.stringify({ option: idx }) });
+        const d = await r.json();
+        if (!r.ok || d.success === false) { toast(d.message || 'رأی ثبت نشد', 'error'); return; }
+        if (d.poll) repaintPoll(d.poll);
+    } catch (e) { toast('رأی ثبت نشد', 'error'); }
+}
+
+async function closePoll(pollId) {
+    if (!confirm('نظرسنجی بسته شود؟ بعد از آن رأی دادن ممکن نیست.')) return;
+    try {
+        const r = await apiFetch('/close_poll/' + pollId, { method: 'POST', body: JSON.stringify({}) });
+        const d = await r.json();
+        if (!r.ok || d.success === false) { toast(d.message || 'بسته نشد', 'error'); return; }
+        if (d.poll) repaintPoll(d.poll);
+        toast('نظرسنجی بسته شد 🔒');
+    } catch (e) { toast('بسته نشد', 'error'); }
+}
+
+/* ───────── ساخت نظرسنجی ───────── */
+
+let pollDraftOptions = ['', ''];
+
+function openPollModal() {
+    if (!selectedUserId && !selectedGroupId) { toast('اول یک گفتگو را باز کن', 'error'); return; }
+    pollDraftOptions = ['', ''];
+    document.getElementById('pollQuestion').value = '';
+    document.getElementById('pollMulti').checked = false;
+    renderPollOptions();
+    document.getElementById('pollModal').classList.add('active');
+}
+function closePollModal() { document.getElementById('pollModal').classList.remove('active'); }
+
+function renderPollOptions() {
+    const box = document.getElementById('pollOptions');
+    box.innerHTML = pollDraftOptions.map((val, i) => `
+        <div class="poll-edit-row">
+            <input type="text" value="${esc(val)}" maxlength="120" placeholder="گزینهٔ ${i + 1}"
+                   oninput="pollDraftOptions[${i}] = this.value">
+            ${pollDraftOptions.length > 2
+                ? `<button class="poll-del" title="حذف" onclick="pollDraftOptions.splice(${i},1); renderPollOptions()">×</button>`
+                : ''}
+        </div>`).join('');
+}
+
+function addPollOption() {
+    if (pollDraftOptions.length >= 10) { toast('حداکثر ۱۰ گزینه', 'warning'); return; }
+    pollDraftOptions.push('');
+    renderPollOptions();
+}
+
+async function submitPoll() {
+    const question = document.getElementById('pollQuestion').value.trim();
+    if (!question) { toast('سؤال را بنویس', 'error'); return; }
+    /* گزینهٔ خالی و تکراری را دور می‌ریزیم؛ سرور هم همین کار را می‌کند */
+    const seen = new Set();
+    const options = [];
+    for (const raw of pollDraftOptions) {
+        const t = String(raw || '').trim();
+        if (t && !seen.has(t)) { seen.add(t); options.push(t); }
+    }
+    if (options.length < 2) { toast('حداقل دو گزینهٔ پُر لازم است', 'error'); return; }
+
+    const body = {
+        question, options,
+        multi: document.getElementById('pollMulti').checked
+    };
+    if (selectedGroupId) body.group_id = selectedGroupId;
+    else body.receiver_id = selectedUserId;
+
+    try {
+        const r = await apiFetch('/create_poll', { method: 'POST', body: JSON.stringify(body) });
+        const d = await r.json();
+        if (!r.ok || d.success === false) { toast(d.message || 'نظرسنجی ساخته نشد', 'error'); return; }
+        closePollModal();
+        /* سوکتِ خودمان هم new_message می‌گیرد؛ این برای حالتی است که سوکت دیر برسد */
+        if (d.message && !document.getElementById('msg-' + d.message.id)) appendMessage(d.message);
+    } catch (e) { toast('نظرسنجی ساخته نشد', 'error'); }
+}
+
+/* ───────── تاریخچهٔ تماس ───────── */
+
+/** برچسب فارسی هر نتیجه؛ کلیدها همان‌هایی است که سرور می‌شناسد */
+const CALL_LABELS = {
+    missed: 'از دست رفته',
+    answered: 'برقرار شد',
+    rejected: 'رد شد',
+    busy: 'مشغول بود',
+    cancelled: 'لغو شد',
+    failed: 'وصل نشد'
+};
+
+/** «۱۲ دقیقه و ۵ ثانیه» از تعداد ثانیه */
+function faDuration(sec) {
+    const s = Number(sec) || 0;
+    if (s <= 0) return '';
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return m ? `${m} دقیقه و ${r} ثانیه` : `${r} ثانیه`;
+}
+
+function openCallLog() {
+    document.getElementById('callLogModal').classList.add('active');
+    loadCallHistory();
+}
+
+/**
+ * اگر گفتگویی باز باشد فقط تماس‌های همان، وگرنه همه.
+ * گروه گفتگو ندارد (تماس یک‌به‌یک است)، پس در گروه همیشه «همه» نشان داده می‌شود.
+ */
+async function loadCallHistory() {
+    const box = document.getElementById('callLogList');
+    box.innerHTML = '<div class="call-log-empty">در حال خواندن…</div>';
+    const url = (selectedUserId && !selectedGroupId)
+        ? '/call_history?peer=' + selectedUserId
+        : '/call_history';
+    try {
+        const r = await apiFetch(url);
+        const list = await r.json();
+        if (!r.ok || !Array.isArray(list)) {
+            box.innerHTML = '<div class="call-log-empty">خوانده نشد</div>';
+            return;
+        }
+        if (!list.length) { box.innerHTML = '<div class="call-log-empty">هنوز تماسی ثبت نشده</div>'; return; }
+
+        box.innerHTML = list.map(c => {
+            const isMissed = c.status === 'missed';
+            const icon = c.kind === 'video' ? '📹' : '📞';
+            const arrow = c.direction === 'out' ? '↗' : '↙';
+            const dur = faDuration(c.duration_sec);
+            return `<div class="call-row${isMissed ? ' missed' : ''}">
+                <span class="cr-ic">${icon}</span>
+                <div class="cr-body">
+                    <div class="cr-name">${esc(c.peer_name || 'کاربر')}</div>
+                    <div class="cr-sub">
+                        <span>${arrow} ${esc(CALL_LABELS[c.status] || c.status)}</span>
+                        ${dur ? `<span>· ${dur}</span>` : ''}
+                        <span>· ${faTime(c.created_at)}</span>
+                    </div>
+                </div>
+                <button class="cr-del" title="حذف" onclick="deleteCallEntry(${Number(c.id)})">×</button>
+            </div>`;
+        }).join('');
+    } catch (e) { box.innerHTML = '<div class="call-log-empty">خوانده نشد</div>'; }
+}
+
+async function deleteCallEntry(id) {
+    try {
+        const r = await apiFetch('/call_history/' + id, { method: 'DELETE' });
+        const d = await r.json();
+        if (!r.ok || d.success === false) { toast(d.message || 'حذف نشد', 'error'); return; }
+        loadCallHistory();
+    } catch (e) { toast('حذف نشد', 'error'); }
+}
+
+async function clearCallHistory() {
+    if (!confirm('همهٔ تاریخچهٔ تماس پاک شود؟')) return;
+    try {
+        const r = await apiFetch('/call_history', { method: 'DELETE' });
+        const d = await r.json();
+        if (!r.ok || d.success === false) { toast(d.message || 'پاک نشد', 'error'); return; }
+        toast(`${d.deleted || 0} مورد پاک شد`);
+        loadCallHistory();
+    } catch (e) { toast('پاک نشد', 'error'); }
+}
+
 function appendMessage(msg, animate = true) {
     const list = document.getElementById('msgsList');
     const ec = document.getElementById('chatEmpty');
@@ -1947,6 +2250,7 @@ function appendMessage(msg, animate = true) {
         else if (msg.file_type === 'audio') inner += `<audio src="${url}" controls style="width:220px; margin-top:7px;"></audio>`;
         else inner += `<a class="file-chip" href="${url}" target="_blank"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>${esc(msg.file_name || 'فایل')}</a>`;
     }
+    if (msg.poll) inner += pollHTML(msg.poll);
     let ticks = '';
     if (isSent) ticks = isGroup
         ? `<span class="ticks">${TICK_SVG}</span>`
@@ -3545,6 +3849,39 @@ let callPC = null, callStream = null, callPeer = null, callId = null;
 let callIsVideo = false, callIsCaller = false, callStartedAt = 0, callTimerId = null;
 let incomingCall = null, ringTimer = null, ringCtx = null, callRingTimeout = null;
 let camEnabled = false, micMuted = false, speakerOn = false;
+/** شناسهٔ تماسی که تاریخچه‌اش نوشته شده — تا یک تماس دوبار ثبت نشود */
+let callLoggedFor = null;
+
+/**
+ * ثبت نتیجهٔ تماس در تاریخچه.
+ *
+ * **فقط تماس‌گیرنده ثبت می‌کند.** اگر هر دو طرف ثبت کنند هر تماس دو بار در
+ * تاریخچه می‌افتد. تماس‌گیرنده همهٔ نتیجه‌ها را می‌بیند: پذیرفته شد، رد شد،
+ * مشغول بود، یا پاسخی نیامد.
+ *
+ * عمداً شکست را بی‌صدا می‌بلعیم: تاریخچه چیز حیاتی نیست و نباید تماس را
+ * خراب کند یا به کاربر خطای الکی نشان بدهد.
+ */
+async function logCallToHistory(status) {
+    if (!callIsCaller || !callPeer) return;
+    if (callLoggedFor === callId) return;
+    callLoggedFor = callId;
+    const duration = callStartedAt ? Math.max(0, Math.round((Date.now() - callStartedAt) / 1000)) : 0;
+    try {
+        await apiFetch('/log_call', {
+            method: 'POST',
+            body: JSON.stringify({
+                peer_id: callPeer.id,
+                kind: callIsVideo ? 'video' : 'audio',
+                /* تماسی که وصل شده به‌تعریف answered است، حتی اگر status چیز دیگری باشد */
+                status: duration > 0 ? 'answered' : (status || 'missed'),
+                duration_sec: duration
+            })
+        });
+        /* اگر فهرستِ تاریخچه باز باشد، تازه‌اش کن */
+        if (document.getElementById('callLogModal').classList.contains('active')) loadCallHistory();
+    } catch (e) { /* تاریخچه حیاتی نیست */ }
+}
 
 /** سرورهای ICE؛ TURN اختیاری را می‌شود در localStorage گذاشت (jvl_turn) */
 function iceConfig() {
@@ -3684,6 +4021,8 @@ function rejectCall() {
 }
 
 async function endCall(reason) {
+    /* قبل از cleanupCall، چون آن همهٔ وضعیت را صفر می‌کند */
+    logCallToHistory(callStartedAt ? 'answered' : (reason === 'پاسخی داده نشد' ? 'missed' : 'cancelled'));
     if (callPeer && socket) socket.emit('call_end', { to: callPeer.id, callId, reason: reason || '' });
     if (reason) toast(reason, 'warning');
     cleanupCall();
@@ -3695,7 +4034,7 @@ function cleanupCall() {
     if (callTimerId) { clearInterval(callTimerId); callTimerId = null; }
     try { if (callPC) callPC.close(); } catch (e) { /* ignore */ }
     if (callStream) callStream.getTracks().forEach(t => { try { t.stop(); } catch (e) { /* ignore */ } });
-    callPC = null; callStream = null; callPeer = null; callId = null; callStartedAt = 0;
+    callPC = null; callStream = null; callPeer = null; callId = null; callStartedAt = 0; callLoggedFor = null;
     const rv = document.getElementById('remoteVideo'), lv = document.getElementById('localVideo');
     if (rv) rv.srcObject = null;
     if (lv) lv.srcObject = null;
@@ -3771,11 +4110,13 @@ function bindCallSignals(socket) {
     socket.on('call_reject', (d) => {
         if (!callPeer) return;
         if (d.callId && callId && d.callId !== callId) return;
+        logCallToHistory(d.reason === 'busy' ? 'busy' : 'rejected');
         cleanupCall();
         toast(d.reason === 'busy' ? `${callLabelBusy(d)} مشغول است` : 'تماس رد شد', 'warning');
     });
     socket.on('call_end', (d) => {
         if (d && d.callId && callId && d.callId !== callId) return;
+        logCallToHistory(callStartedAt ? 'answered' : 'missed');
         cleanupCall();
     });
 }

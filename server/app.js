@@ -20,6 +20,8 @@ const socialRoutes = require('./routes/social');
 const lanRoutes = require('./routes/lan');
 const channelRoutes = require('./routes/channels');
 const eventRoutes = require('./routes/events');
+const pollRoutes = require('./routes/polls');
+const callRoutes = require('./routes/calls');
 const contactsRoutes = require('./routes/contacts');
 const pushRoutes = require('./routes/push');
 const profileRoutes = require('./routes/profile');
@@ -78,6 +80,8 @@ function createApp(options = {}) {
     app.use(lanRoutes);
     app.use(channelRoutes);
     app.use(eventRoutes);
+    app.use(pollRoutes);
+    app.use(callRoutes);
     app.use(contactsRoutes);
     app.use(pushRoutes);
     app.use(profileRoutes);
