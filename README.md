@@ -62,7 +62,14 @@ cd JVL.PLATFORM && npm install
 node server/cli.js doctor      # همه‌چیز باید ✔ باشد
 termux-wake-lock               # وگرنه اندروید سرور را در پس‌زمینه می‌کشد
 npm start
+
+# آدرس عمومیِ HTTPS بدون دامنه (سرور + تونل با هم):
+pkg install tur-repo && pkg install cloudflared
+npm run tunnel     # → https://<تصادفی>.trycloudflare.com
 ```
+
+راهنمای کامل تونل، نکته‌های اندروید و اینکه چرا پشت تونل بنِ IP قابل اعتماد
+نیست: **[docs/Tunnel.md](docs/Tunnel.md)**.
 
 چند نکته که روی گوشی فرق می‌کند:
 
@@ -104,6 +111,7 @@ index.html                       کلاینت (یک فایل، هر دو حال�
 static/
   js/mqtt.min.js                 کلاینت MQTT (از پکیج npm، commit‌شده برای Pages)
   js/mqtt-backend.js             «سرور مجازی» داخل مرورگر: ۷۰ مسیر + رویدادها و گروه عمومی روی MQTT
+scripts/tunnel.sh                سرور + تونل کلودفلر، و چاپِ آدرسِ عمومی (npm run tunnel)
   fonts/Vazirmatn-*.woff2        فونت‌ها (commit‌شده برای Pages)
 server/                          حالت سرور نود
   cli.js                         ابزار خط فرمان (start, create-admin, stats, doctor, reset)
@@ -126,6 +134,7 @@ tests/
 docs/API.md                      جدول مسیرها و رویدادها
 docs/MQTT.md                     معماری MQTT، نقشهٔ تاپیک‌ها، محدودیت‌ها
 docs/Voice Chat.md               مشخصات گفتگوی صوتی + وضعیت فعلی و ملاحظات فنی
+docs/Tunnel.md                   آدرس عمومی بدون دامنه (تونل از ترموکس)
 data/                            (خودکار، در گیت نیست) دیتابیس و آپلودهای حالت نود
 ```
 

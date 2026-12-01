@@ -13,6 +13,7 @@
   },
   "scripts": {
     "start": "node server/cli.js start",
+    "tunnel": "bash scripts/tunnel.sh",
     "dev": "node --watch server/cli.js start",
     "admin": "node server/cli.js create-admin",
     "stats": "node server/cli.js stats",
