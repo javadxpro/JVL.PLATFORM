@@ -85,12 +85,14 @@ class UnreadCheckWorker(
 
             val api = ApiClient(baseUrl, token)
             val counts = api.getObject("/unread_counts/$meId")
-            val entries = counts.keys().asSequence()
-                .mapNotNull { key -> key.toIntOrNull()?.let { it to counts.optInt(key, 0) } }
+            val senderKeys = mutableListOf<String>()
+            val keyIter = counts.keys()
+            while (keyIter.hasNext()) senderKeys.add(keyIter.next())
+            val entries = senderKeys
+                .mapNotNull { key: String -> key.toIntOrNull()?.let { id -> id to counts.optInt(key, 0) } }
                 .filter { it.second > 0 }
                 .sortedByDescending { it.second }
                 .take(3)
-                .toList()
             if (entries.isEmpty()) return Result.success()
 
             val users = api.getArray("/users")
