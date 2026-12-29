@@ -12,9 +12,9 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.draggable
+import androidx.compose.foundation.gestures.DraggableState
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -128,16 +128,16 @@ fun PlaygroundScreen(
     // ــ درگ فنری
     val offsetX = remember { Animatable(0f) }
     val offsetY = remember { Animatable(0f) }
-    val dragX = rememberDraggableState(
-        onDragStopped = {
-            scope.launch { offsetX.animateTo(0f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessLow)) }
-        },
-    ) { _, amount -> scope.launch { offsetX.snapTo(offsetX.value + amount) } }
-    val dragY = rememberDraggableState(
-        onDragStopped = {
-            scope.launch { offsetY.animateTo(0f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessLow)) }
-        },
-    ) { _, amount -> scope.launch { offsetY.snapTo(offsetY.value + amount) } }
+    val dragX = remember {
+        DraggableState { amount ->
+            scope.launch { offsetX.snapTo(offsetX.value + amount) }
+        }
+    }
+    val dragY = remember {
+        DraggableState { amount ->
+            scope.launch { offsetY.snapTo(offsetY.value + amount) }
+        }
+    }
 
     // ــ انیمیشن پلکانی
     var staggerPlay by remember { mutableStateOf(false) }
