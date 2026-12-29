@@ -33,11 +33,25 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install SDK packages (platform 35)
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Install Android SDK packages (platform 35)
+        shell: bash
+        run: |
+          set -e
+          export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          if ! command -v sdkmanager >/dev/null 2>&1; then
+            echo "sdkmanager روی PATH نیست؛ cmdline-tools دانلود می‌شود"
+            curl -sSL -o /tmp/cmdtools.zip "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+            rm -rf "$ANDROID_HOME/cmdline-tools/latest"
+            mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
+            unzip -q /tmp/cmdtools.zip -d "$ANDROID_HOME/cmdline-tools/latest"
+            if [ -d "$ANDROID_HOME/cmdline-tools/latest/cmdline-tools" ]; then
+              mv "$ANDROID_HOME/cmdline-tools/latest/cmdline-tools"/* "$ANDROID_HOME/cmdline-tools/latest/"
+            fi
+            export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          fi
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
       - name: Build debug APK + unit tests
         working-directory: android
