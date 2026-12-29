@@ -113,6 +113,19 @@ test('ورک‌فلو Actions مسیر ساخت APK را دارد', () => {
     assert.match(wf, /app-debug\.apk/);
 });
 
+test('ورک‌فلو محتوای APK را راستی‌آزمایی و فایل مستقیم در Release منتشر می‌کند', () => {
+    const wf = read('.github/workflows/android.yml');
+    // APK ناقص (فقط dex) نباید سبز شود: مانیفست/رسورس/lib در CI چک می‌شوند.
+    assert.match(wf, /Verify APK contents/);
+    assert.match(wf, /resources\.arsc/);
+    assert.match(wf, /AndroidManifest\.xml/);
+    assert.match(wf, /APK INCOMPLETE/);
+    // نصب روی گوشی نباید به باز کردن زیپ آرتیفکت وابسته باشد.
+    assert.match(wf, /contents: write/);
+    assert.match(wf, /gh release create/);
+    assert.match(wf, /android-latest/);
+});
+
 test('خروجی‌های اندروید در .gitignore هستند', () => {
     const ignore = read('.gitignore');
     assert.match(ignore, /android\/app\/build\//);

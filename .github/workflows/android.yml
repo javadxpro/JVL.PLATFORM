@@ -15,6 +15,10 @@ concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
 
+# انتشار Release غلتان با فایل APK مستقیم، دسترسی نوشتن می‌خواهد.
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -68,9 +72,70 @@ jobs:
           fi
           exit "$code"
 
+      # APK یک زیپ است: کد کامپایل‌شده در classes*.dex، مانیفست باینری،
+      # resources.arsc + res/ (آیکن/فونت/رشته‌ها) و lib/*.so (‏libwebrtc).
+      # اینجا صریح چک می‌شود که خروجی واقعاً کامل بسته‌بندی شده باشد؛
+      # نتیجه در لاگ می‌ماند تا روی GitHub دیده شود.
+      - name: Verify APK contents (manifest/resources/dex/lib)
+        shell: bash
+        run: |
+          set -e
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          ls -lh "$APK"
+          unzip -l "$APK" | head -n 80
+          python3 - "$APK" <<'PY'
+          import collections, os, sys, zipfile
+          path = sys.argv[1]
+          z = zipfile.ZipFile(path)
+          names = z.namelist()
+          counts = collections.Counter()
+          for n in names:
+              counts[n.split("/")[0]] += 1
+              if n.endswith(".dex"):
+                  counts["__dex__"] += 1
+          print(f"APK size bytes: {os.path.getsize(path)}")
+          print(f"APK entries total: {len(names)}")
+          for k in sorted(counts):
+              print(f"entry-kind {k}: {counts[k]}")
+          print("dex files:", [n for n in names if n.endswith(".dex")])
+          print("has AndroidManifest.xml:", "AndroidManifest.xml" in names)
+          print("has resources.arsc:", "resources.arsc" in names)
+          print("has res/:", any(n.startswith("res/") for n in names))
+          print("has lib/ .so:", any(n.startswith("lib/") and n.endswith(".so") for n in names))
+          missing = []
+          if "AndroidManifest.xml" not in names: missing.append("AndroidManifest.xml")
+          if "resources.arsc" not in names: missing.append("resources.arsc")
+          if not any(n.startswith("res/") for n in names): missing.append("res/")
+          if not any(n.endswith(".dex") for n in names): missing.append("classes*.dex")
+          if not any(n.startswith("lib/") and n.endswith(".so") for n in names): missing.append("lib/*.so")
+          if missing:
+              sys.exit(f"APK INCOMPLETE, missing: {missing}")
+          print("APK OK: manifest + resources + dex + lib all present")
+          PY
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: jvl-platform-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      # دانلود مستقیم روی گوشی: فایل app-debug.apk خودش (نه زیپ آرتیفکت)
+      # در Release غلتانِ «android-latest» منتشر می‌شود و هر بیلد موفق
+      # آن را با نسخهٔ تازه جایگزین می‌کند.
+      - name: Publish rolling release with direct APK download
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          TAG="android-latest"
+          gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Volexturn Android — آخرین بیلد خودکار" \
+            --notes "فایل app-debug.apk مستقیم همین‌جا ضمیمه است؛ آن را دانلود و مستقیم نصب کنید (نیازی به باز کردن زیپ آرتیفکت نیست). بیلد دیباگِ امضاشده با کلید تست است. آدرس سرور بعد از نصب داخل خودِ برنامه قابل تغییر است." \
+            "$APK"
+          echo "Direct APK: https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/app-debug.apk"
