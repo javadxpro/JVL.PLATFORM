@@ -105,8 +105,8 @@ fun AppRoot(store: SessionStore) {
                 currentUser = null
                 screen = "auth"
             }
-            NotifyChannels.ensure(context)
-            UnreadPolling.start(context)
+            runCatching { NotifyChannels.ensure(context) }
+            runCatching { UnreadPolling.start(context) }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ContextCompat.checkSelfPermission(
                     context, Manifest.permission.POST_NOTIFICATIONS,

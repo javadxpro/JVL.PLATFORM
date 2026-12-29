@@ -207,13 +207,17 @@ class CallManager(
     }
 
     fun attachLocal(renderer: SurfaceViewRenderer) {
-        renderer.init(eglBase.eglBaseContext, null)
-        localStream?.videoTracks?.firstOrNull()?.addSink(renderer)
+        try {
+            renderer.init(eglBase.eglBaseContext, null)
+            localStream?.videoTracks?.firstOrNull()?.addSink(renderer)
+        } catch (e: Exception) { /* رندررِ خراب نباید تماس را بکشد */ }
     }
 
     fun attachRemote(renderer: SurfaceViewRenderer) {
-        renderer.init(eglBase.eglBaseContext, null)
-        remoteVideoTrack?.addSink(renderer)
+        try {
+            renderer.init(eglBase.eglBaseContext, null)
+            remoteVideoTrack?.addSink(renderer)
+        } catch (e: Exception) { /* رندررِ خراب نباید تماس را بکشد */ }
     }
 
     fun clearEndMessage() {
@@ -337,7 +341,10 @@ class CallManager(
         )
     }
 
-    private fun prepare(video: Boolean): Boolean {
+    private fun prepare(video: Boolean): Boolean =
+        try { prepareInner(video) } catch (e: Exception) { false }
+
+    private fun prepareInner(video: Boolean): Boolean {
         // مسیر صدا را روی حالت تماس ببر؛ در ویدیو بلندگو، در صوتی گوشی.
         try {
             audioManager.mode = AudioManager.MODE_IN_COMMUNICATION

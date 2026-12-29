@@ -66,7 +66,7 @@ class SocketManager {
             s.on(Socket.EVENT_CONNECT, Emitter.Listener {
                 try {
                     s.emit("join", JSONObject().put("user_id", userId))
-                } catch (e: Exception) { /* ignore */ }
+                } catch (e: Throwable) { /* ignore */ }
                 connectedFlow.value = true
             })
             s.on(Socket.EVENT_DISCONNECT, Emitter.Listener {
@@ -120,7 +120,7 @@ class SocketManager {
             })
 
             s.connect()
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             // سوکت لایهٔ سرعت است؛ پولینگ REST مسیر را نگه می‌دارد.
             socket = null
             connectedFlow.value = false
@@ -132,7 +132,7 @@ class SocketManager {
         try {
             socket?.disconnect()
             socket?.close()
-        } catch (e: Exception) { /* ignore */ }
+        } catch (e: Throwable) { /* ignore */ }
         socket = null
         connectedFlow.value = false
         onlineIdsFlow.value = emptySet()
@@ -149,13 +149,13 @@ class SocketManager {
                     .put("scope", scope)
                     .put("name", name),
             )
-        } catch (e: Exception) { /* ignore */ }
+        } catch (e: Throwable) { /* ignore */ }
     }
 
     /** هر رویداد تماسی (call_offer/accept/signal/reject/end) با بدنهٔ JSON خودش. */
     fun emitCall(event: String, payload: JSONObject) {
         try {
             socket?.emit(event, payload)
-        } catch (e: Exception) { /* ignore */ }
+        } catch (e: Throwable) { /* ignore */ }
     }
 }
