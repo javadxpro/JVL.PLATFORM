@@ -3,3 +3,14 @@ data/
 *.log
 .env
 .DS_Store
+
+# Android — خروجی ساخت و رازها وارد گیت نمی‌شوند
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+*.aab
+keystore.properties
+*.keystore
+*.jks

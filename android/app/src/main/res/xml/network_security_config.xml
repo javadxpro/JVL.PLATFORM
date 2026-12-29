@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ترافیک رمزنگاری‌نشده (http) فقط برای میزبان‌های محلی مجاز است:
+  سرور ترموکس روی همین گوشی (127.0.0.1) یا شبیه‌ساز (10.0.2.2).
+  اگر سرور را روی IP شبکهٔ خانگی اجرا می‌کنید، IP را همین‌جا به <domain> اضافه کنید.
+  تونل Cloudflare خودش https است و به این استثنا نیازی ندارد.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain>localhost</domain>
+        <domain>127.0.0.1</domain>
+        <domain>10.0.2.2</domain>
+    </domain-config>
+</network-security-config>

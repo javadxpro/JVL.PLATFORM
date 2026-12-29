@@ -1,0 +1,51 @@
+name: Android APK
+
+# ساخت APK نیتیو با GitHub Actions.
+# روی شاخهٔ کاری با هر پوشی که android/ را دست بزند خودکار اجرا می‌شود؛
+# بعد از ادغام در main هم با workflow_dispatch دستی قابل اجراست.
+on:
+  push:
+    branches: ["arena/2964dde2-jvl-platform"]
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages (platform 35)
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Build debug APK + unit tests
+        working-directory: android
+        run: gradle --no-daemon assembleDebug testDebugUnitTest
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jvl-platform-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
