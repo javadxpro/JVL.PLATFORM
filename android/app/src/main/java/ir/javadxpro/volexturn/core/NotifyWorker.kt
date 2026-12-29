@@ -87,7 +87,7 @@ class UnreadCheckWorker(
             val counts = api.getObject("/unread_counts/$meId")
             val senderKeys = mutableListOf<String>()
             val keyIter = counts.keys()
-            while (keyIter.hasNext()) senderKeys.add(keyIter.next())
+            while (keyIter.hasNext()) senderKeys.add(keyIter.next().toString())
             val entries = senderKeys
                 .mapNotNull { key: String -> key.toIntOrNull()?.let { id -> id to counts.optInt(key, 0) } }
                 .filter { it.second > 0 }

@@ -130,7 +130,11 @@ fun ChatListScreen(
             groups = (0 until gs.length()).map { GroupInfo.fromJson(gs.getJSONObject(it)) }
             val un = api.getObject("/unread_counts/${me.id}")
             val map = mutableMapOf<Int, Int>()
-            for (key in un.keys()) map[key.toIntOrNull() ?: 0] = un.optInt(key)
+            val keyIter = un.keys()
+            while (keyIter.hasNext()) {
+                val key = keyIter.next().toString()
+                map[key.toIntOrNull() ?: 0] = un.optInt(key)
+            }
             unread = map
             error = null
         } catch (e: Exception) {
