@@ -5,8 +5,8 @@ import org.json.JSONObject
 import java.security.MessageDigest
 
 /*
- * مدل‌های سمت کلاینت نیتیو. شکل‌ها دقیقاً از serialize* سرور آمده‌اند
- * (server/services.js و routes/*.js) تا کلاینت روی API خیالی ساخته نشود.
+ * مدل‌های سمت کلاینت نیتیو. شکل‌ها دقیقاً از توابع serialize سرور آمده‌اند
+ * (server/services.js و فایل‌های routes) تا کلاینت روی API خیالی ساخته نشود.
  * همهٔ پارسِرها مداراگراند: فیلد جاافتاده یعنی مقدار پیش‌فرض، نه کرش.
  */
 

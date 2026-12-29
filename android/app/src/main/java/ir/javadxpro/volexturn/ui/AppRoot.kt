@@ -53,15 +53,17 @@ fun AppRoot(store: SessionStore) {
             }
         )
     }
-    var serverUrl by remember { mutableStateOf(store.serverUrl ?: BuildConfig.DEFAULT_SERVER_URL) }
+    var serverUrl by remember {
+        mutableStateOf<String>(store.serverUrl ?: BuildConfig.DEFAULT_SERVER_URL)
+    }
     var tier by remember {
-        mutableStateOf(
+        mutableStateOf<QualityTier>(
             runCatching { QualityTier.valueOf(store.qualityTier) }
                 .getOrDefault(QualityTier.BALANCED)
         )
     }
     var currentUser by remember {
-        mutableStateOf(store.currentUserJson()?.let { JvlUser.fromJson(it) })
+        mutableStateOf<JvlUser?>(store.currentUserJson()?.let { JvlUser.fromJson(it) })
     }
     var showPlayground by remember { mutableStateOf(false) }
 
