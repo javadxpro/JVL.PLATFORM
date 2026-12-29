@@ -55,7 +55,18 @@ jobs:
 
       - name: Build debug APK + unit tests
         working-directory: android
-        run: gradle --no-daemon assembleDebug testDebugUnitTest
+        shell: bash
+        run: |
+          set +e
+          gradle --no-daemon --console=plain assembleDebug testDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/build.log"
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            # خطاهای کامپایلر را به annotation تبدیل کن تا از API خوانده شوند
+            grep -E "^e: |error:|FAILURE|What went wrong|Could not|Execution failed" "$RUNNER_TEMP/build.log" | head -60 | while IFS= read -r line; do
+              echo "::error::${line:0:400}"
+            done
+          fi
+          exit "$code"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
