@@ -330,8 +330,28 @@ fun PlaygroundScreen(
                         Modifier
                             .align(Alignment.Center)
                             .offset { IntOffset(offsetX.value.roundToInt(), offsetY.value.roundToInt()) }
-                            .draggable(dragX, Orientation.Horizontal)
-                            .draggable(dragY, Orientation.Vertical)
+                            .draggable(
+                                dragX, Orientation.Horizontal,
+                                onDragStopped = {
+                                    scope.launch {
+                                        offsetX.animateTo(
+                                            0f,
+                                            spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessLow),
+                                        )
+                                    }
+                                },
+                            )
+                            .draggable(
+                                dragY, Orientation.Vertical,
+                                onDragStopped = {
+                                    scope.launch {
+                                        offsetY.animateTo(
+                                            0f,
+                                            spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessLow),
+                                        )
+                                    }
+                                },
+                            )
                             .size(120.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .background(MaterialTheme.colorScheme.primary),

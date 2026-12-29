@@ -685,6 +685,3 @@ fun ProfileScreen(
     }
 }
 
-/** کلیک‌پذیرکردن آواتار بدون تحمیل شکل خاص. */
-private fun Modifier.clickableAvatar(onClick: () -> Unit): Modifier =
-    this.then(androidx.compose.foundation.clickable { onClick() })
