@@ -49,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -66,12 +67,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import ir.javadxpro.volexturn.call.CallManager
 import ir.javadxpro.volexturn.core.ApiClient
 import ir.javadxpro.volexturn.core.ApiException
 import ir.javadxpro.volexturn.core.ChatMessage
 import ir.javadxpro.volexturn.core.GroupInfo
 import ir.javadxpro.volexturn.core.JvlUser
 import ir.javadxpro.volexturn.core.PhoneHashing
+import ir.javadxpro.volexturn.core.SocketManager
 import ir.javadxpro.volexturn.core.UriRequestBody
 import ir.javadxpro.volexturn.core.strOrNull
 import kotlinx.coroutines.Dispatchers
@@ -101,6 +104,7 @@ private fun errText(e: Exception, fallback: String): String =
 fun ChatListScreen(
     api: ApiClient,
     me: JvlUser,
+    tick: Int,
     onOpen: (ChatTarget) -> Unit,
 ) {
     val context = LocalContext.current
@@ -197,6 +201,11 @@ fun ChatListScreen(
             delay(8000)
             loadAll(showLoading = false)
         }
+    }
+
+    // پیام تازه از سوکت رسید؟ فهرست را همان لحظه تازه کن (پولینگ پشتیبان می‌ماند).
+    LaunchedEffect(tick) {
+        if (tick > 0) loadAll(showLoading = false)
     }
 
     val filteredUsers = if (query.isBlank()) users else users.filter {
@@ -502,6 +511,9 @@ fun ChatScreen(
     api: ApiClient,
     me: JvlUser,
     target: ChatTarget,
+    socketManager: SocketManager,
+    callManager: CallManager,
+    tick: Int,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -511,6 +523,8 @@ fun ChatScreen(
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var showPoll by remember { mutableStateOf(false) }
+    var playing by remember(target) { mutableStateOf<Pair<String, String>?>(null) }
+    var lastTypingSent by remember(target) { mutableStateOf(0L) }
     val listState = rememberLazyListState()
 
     val stickToBottom by remember(target) {
@@ -549,6 +563,11 @@ fun ChatScreen(
         if (stickToBottom && messages.isNotEmpty()) {
             listState.animateScrollToItem(messages.size - 1)
         }
+    }
+
+    // پیام تازه از سوکت: همین گفتگو را همان لحظه تازه کن.
+    LaunchedEffect(tick) {
+        if (tick > 0) load()
     }
 
     fun destinationFields(): MutableMap<String, String> {
@@ -631,10 +650,58 @@ fun ChatScreen(
         }
     }
 
-    val subtitle = when (target) {
+    var pendingVideoCall by remember { mutableStateOf<Boolean?>(null) }
+    val callPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { result ->
+        val video = pendingVideoCall
+        pendingVideoCall = null
+        val peer = (target as? ChatTarget.Peer)?.user
+        if (video != null && peer != null) {
+            if (result.values.all { it }) callManager.startOutgoing(peer, video)
+            else error = "دسترسی میکروفون/دوربین داده نشد"
+        }
+    }
+
+    fun tryStartCall(video: Boolean) {
+        val peer = (target as? ChatTarget.Peer)?.user ?: return
+        if (!peer.isOnline) {
+            error = "${peer.displayName} الان آفلاین است"
+            return
+        }
+        val wanted = if (video) {
+            arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA)
+        } else {
+            arrayOf(Manifest.permission.RECORD_AUDIO)
+        }
+        val missing = wanted.filter {
+            ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) callManager.startOutgoing(peer, video)
+        else {
+            pendingVideoCall = video
+            callPermLauncher.launch(missing.toTypedArray())
+        }
+    }
+
+    val typingEvent by socketManager.typingFlow.collectAsState()
+    val peerTyping = typingEvent?.let { ev ->
+        (System.currentTimeMillis() - ev.atMs < 4000) && when (target) {
+            is ChatTarget.Peer -> ev.from == target.user.id && ev.scope == "user"
+            is ChatTarget.Group -> ev.scope == "group" && ev.to == target.group.id && ev.from != me.id
+        }
+    } ?: false
+
+    val subtitle = if (peerTyping) "در حال نوشتن…" else when (target) {
         is ChatTarget.Peer ->
             if (target.user.isOnline) "آنلاین" else "@${target.user.username}"
         is ChatTarget.Group -> "${FaText.num(target.group.membersCount)} عضو"
+    }
+
+    val playingNow = playing
+    if (playingNow != null) {
+        VideoPlayerScreen(url = playingNow.first, title = playingNow.second, onBack = { playing = null })
+        return
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -671,6 +738,10 @@ fun ChatScreen(
                     maxLines = 1,
                 )
             }
+            if (target is ChatTarget.Peer) {
+                IconButton(onClick = { tryStartCall(false) }) { Text("📞") }
+                IconButton(onClick = { tryStartCall(true) }) { Text("🎥") }
+            }
         }
         HorizontalDivider()
         error?.let {
@@ -698,7 +769,14 @@ fun ChatScreen(
                     api = api,
                     onVote = { idx -> msg.poll?.let { vote(it.id, idx) } },
                     onClosePoll = { msg.poll?.let { closePoll(it.id) } },
-                    onOpenFile = { openExternal(context, api.filesUrl("chat", msg.filePath)) },
+                    onOpenFile = {
+                        val url = api.filesUrl("chat", msg.filePath)
+                        if (msg.fileType == "video" && url != null) {
+                            playing = url to (msg.fileName ?: "ویدیو")
+                        } else {
+                            openExternal(context, url)
+                        }
+                    },
                 )
             }
         }
@@ -740,7 +818,19 @@ fun ChatScreen(
             }
             OutlinedTextField(
                 value = input,
-                onValueChange = { input = it; error = null },
+                onValueChange = { value ->
+                    input = value
+                    error = null
+                    val now = System.currentTimeMillis()
+                    if (value.isNotEmpty() && now - lastTypingSent > 2500) {
+                        lastTypingSent = now
+                        val (toId, scope) = when (target) {
+                            is ChatTarget.Peer -> target.user.id to "user"
+                            is ChatTarget.Group -> target.group.id to "group"
+                        }
+                        socketManager.emitTyping(me.id, toId, scope, me.fullName)
+                    }
+                },
                 placeholder = { Text("پیام بنویس…") },
                 maxLines = 4,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),

@@ -1,6 +1,13 @@
 package ir.javadxpro.volexturn.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -33,10 +40,16 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import ir.javadxpro.volexturn.BuildConfig
+import ir.javadxpro.volexturn.call.CallManager
 import ir.javadxpro.volexturn.core.ApiClient
 import ir.javadxpro.volexturn.core.JvlUser
+import ir.javadxpro.volexturn.core.NotifyChannels
 import ir.javadxpro.volexturn.core.SessionStore
+import ir.javadxpro.volexturn.core.SocketManager
+import ir.javadxpro.volexturn.core.UnreadPolling
 
 /**
  * ریشهٔ برنامه: سه وضعیت دارد — آدرس سرور نامشخص (تنظیم)، ورودنشده، و داخل برنامه.
@@ -70,6 +83,41 @@ fun AppRoot(store: SessionStore) {
     val quality = remember(tier) { QualityConfig.of(tier) }
     val api = remember(serverUrl) {
         ApiClient(serverUrl, store.token)
+    }
+
+    val context = LocalContext.current
+    val socketManager = remember { SocketManager() }
+    val callManager = remember(api, socketManager) {
+        CallManager(context.applicationContext, api, socketManager)
+    }
+    val notifPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { }
+
+    // چرخهٔ سوکت + اعلان پس‌زمینه: فقط وقتی وارد شده‌ایم وصل/فعال‌اند.
+    LaunchedEffect(screen, currentUser?.id, serverUrl) {
+        val meId = currentUser?.id
+        if (screen == "main" && meId != null) {
+            socketManager.connect(serverUrl, meId)
+            socketManager.onBanned = { _ ->
+                store.logout()
+                api.token = null
+                currentUser = null
+                screen = "auth"
+            }
+            NotifyChannels.ensure(context)
+            UnreadPolling.start(context)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.POST_NOTIFICATIONS,
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        } else {
+            socketManager.disconnect()
+            UnreadPolling.stop(context)
+        }
     }
 
     fun applyTier(next: QualityTier) {
@@ -109,9 +157,12 @@ fun AppRoot(store: SessionStore) {
                             if (me == null) {
                                 screen = "auth"
                             } else {
+                                Box(Modifier.fillMaxSize()) {
                                 MainScreen(
                                     api = api,
                                     me = me,
+                                    socketManager = socketManager,
+                                    callManager = callManager,
                                     tier = tier,
                                     onTierChange = ::applyTier,
                                     onOpenPlayground = { showPlayground = true },
@@ -134,6 +185,8 @@ fun AppRoot(store: SessionStore) {
                                         screen = "auth"
                                     },
                                 )
+                                CallOverlay(callManager)
+                                }
                             }
                         }
                     }
@@ -148,6 +201,8 @@ fun AppRoot(store: SessionStore) {
 private fun MainScreen(
     api: ApiClient,
     me: JvlUser,
+    socketManager: SocketManager,
+    callManager: CallManager,
     tier: QualityTier,
     onTierChange: (QualityTier) -> Unit,
     onOpenPlayground: () -> Unit,
@@ -156,6 +211,7 @@ private fun MainScreen(
     onLogout: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
+    val messageTick by socketManager.newMessageTick.collectAsState()
     var tab by remember { mutableIntStateOf(0) }
     var openChat by remember { mutableStateOf<ChatTarget?>(null) }
     val tabs = listOf("چت‌ها", "تماس‌ها", "رویدادها", "پروفایل")
@@ -181,7 +237,12 @@ private fun MainScreen(
         ) {
             val target = openChat
             if (target != null) {
-                ChatScreen(api = api, me = me, target = target, onBack = { openChat = null })
+                ChatScreen(
+                    api = api, me = me, target = target,
+                    socketManager = socketManager, callManager = callManager,
+                    tick = messageTick,
+                    onBack = { openChat = null },
+                )
             } else {
                 TabRow(
                     selectedTabIndex = tab,
@@ -201,7 +262,7 @@ private fun MainScreen(
                 }
                 Spacer(Modifier.fillMaxWidth())
                 when (tab) {
-                    0 -> ChatListScreen(api = api, me = me, onOpen = { openChat = it })
+                    0 -> ChatListScreen(api = api, me = me, tick = messageTick, onOpen = { openChat = it })
                     1 -> CallsScreen(api = api)
                     2 -> EventsScreen(api = api, meId = me.id)
                     else -> ProfileScreen(

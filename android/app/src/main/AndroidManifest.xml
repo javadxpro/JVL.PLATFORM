@@ -7,6 +7,19 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- فقط وقتی کاربر در برنامه «همگام‌سازی مخاطبین» را بزند درخواست می‌شود -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- تماس: در لحظهٔ تماس درخواست می‌شوند، نه هنگام نصب -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- اعلان پیام تازه وقتی برنامه بسته است (درخواست زمان ورود) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
 
     <application
         android:name=".JvlApplication"

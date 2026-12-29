@@ -119,3 +119,62 @@ test('خروجی‌های اندروید در .gitignore هستند', () => {
     assert.match(ignore, /android\/local\.properties/);
     assert.match(ignore, /\*\.apk/);
 });
+
+test('وابستگی‌های تماس/سوکت/اعلان/پخش‌کننده پین شده‌اند', () => {
+    const toml = read('android/gradle/libs.versions.toml');
+    assert.match(toml, /socketio = "2\.1\.0"/);
+    assert.match(toml, /work = "2\.9\.1"/);
+    assert.match(toml, /media3 = "1\.4\.1"/);
+    assert.match(toml, /io\.getstream", name = "stream-webrtc-android", version\.ref = "webrtc"/);
+    const gradle = read('android/app/build.gradle.kts');
+    assert.match(gradle, /libs\.socket\.io\.client/);
+    assert.match(gradle, /libs\.stream\.webrtc/);
+    assert.match(gradle, /libs\.media3\.exoplayer/);
+});
+
+test('SocketManager با قرارداد وب حرف می‌زند (join با user_id)', () => {
+    const sock = read('android/app/src/main/java/ir/javadxpro/volexturn/core/SocketManager.kt');
+    assert.match(sock, /put\("user_id", userId\)/);
+    assert.match(sock, /"new_message"/);
+    assert.match(sock, /"typing"/);
+    assert.match(sock, /"user_status"/);
+    assert.match(sock, /"call_offer"/);
+    assert.match(sock, /fun emitTyping/);
+});
+
+test('CallManager همان پروتکل وب را دارد و صف ICE دارد', () => {
+    const call = read('android/app/src/main/java/ir/javadxpro/volexturn/call/CallManager.kt');
+    assert.match(call, /"call_offer"/);
+    assert.match(call, /put\("video", video\)/);
+    assert.match(call, /put\("reason", "busy"\)/);
+    // نامزد یخ تا آماده‌شدن remote description در صف می‌ماند (باگ نسخهٔ قبلی)
+    assert.match(call, /pendingIce/);
+    // تاریخچه را فقط تماس‌گیرنده ثبت می‌کند (قاعدهٔ وب: وگرنه هر تماس دوبار می‌افتد)
+    assert.match(call, /\/log_call/);
+    assert.match(call, /if \(!isCaller/);
+});
+
+test('دکمهٔ تماس در گفتگو با دروازهٔ مجوز و بررسی آنلاین است', () => {
+    const chat = read('android/app/src/main/java/ir/javadxpro/volexturn/ui/ChatScreens.kt');
+    assert.match(chat, /tryStartCall\(false\)/);
+    assert.match(chat, /RECORD_AUDIO/);
+    assert.match(chat, /الان آفلاین است/);
+    assert.match(chat, /peerTyping/);
+});
+
+test('اعلان پس‌زمینه با WorkManager و کانال messages است', () => {
+    const worker = read('android/app/src/main/java/ir/javadxpro/volexturn/core/NotifyWorker.kt');
+    assert.match(worker, /PeriodicWorkRequestBuilder<UnreadCheckWorker>\(15, TimeUnit\.MINUTES\)/);
+    assert.match(worker, /NotificationCompat\.Builder/);
+    assert.match(worker, /\/unread_counts\//);
+    const manifest = read('android/app/src/main/AndroidManifest.xml');
+    assert.match(manifest, /POST_NOTIFICATIONS/);
+    assert.match(manifest, /RECORD_AUDIO/);
+    assert.match(manifest, /CAMERA/);
+});
+
+test('ویدیو داخل برنامه پخش می‌شود (ExoPlayer)', () => {
+    const player = read('android/app/src/main/java/ir/javadxpro/volexturn/ui/PlayerScreen.kt');
+    assert.match(player, /ExoPlayer\.Builder/);
+    assert.match(player, /PlayerView/);
+});

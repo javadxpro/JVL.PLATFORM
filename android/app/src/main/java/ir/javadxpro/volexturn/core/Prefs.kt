@@ -57,6 +57,11 @@ class SessionStore(context: Context) {
         get() = prefs.getString("quality_tier", "BALANCED") ?: "BALANCED"
         set(v) { prefs.edit().putString("quality_tier", v).apply() }
 
+    /** برنامه الان جلوی چشم کاربر است؟ تا WorkManager اعلان تکراری ندهد. */
+    var foreground: Boolean
+        get() = prefs.getBoolean("foreground", false)
+        set(v) { prefs.edit().putBoolean("foreground", v).apply() }
+
     fun saveSession(token: String, user: JSONObject) {
         this.token = token
         this.userJson = user.toString()
