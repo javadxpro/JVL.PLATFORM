@@ -14,21 +14,21 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONObject
-import stream.webrtc.android.Camera2Enumerator
-import stream.webrtc.android.DefaultVideoDecoderFactory
-import stream.webrtc.android.DefaultVideoEncoderFactory
-import stream.webrtc.android.EglBase
-import stream.webrtc.android.IceCandidate
-import stream.webrtc.android.JavaAudioDeviceModule
-import stream.webrtc.android.MediaConstraints
-import stream.webrtc.android.MediaStream
-import stream.webrtc.android.PeerConnection
-import stream.webrtc.android.PeerConnectionFactory
-import stream.webrtc.android.SdpObserver
-import stream.webrtc.android.SessionDescription
-import stream.webrtc.android.SurfaceTextureHelper
-import stream.webrtc.android.SurfaceViewRenderer
-import stream.webrtc.android.VideoTrack
+import org.webrtc.Camera2Enumerator
+import org.webrtc.DefaultVideoDecoderFactory
+import org.webrtc.DefaultVideoEncoderFactory
+import org.webrtc.EglBase
+import org.webrtc.IceCandidate
+import org.webrtc.audio.JavaAudioDeviceModule
+import org.webrtc.MediaConstraints
+import org.webrtc.MediaStream
+import org.webrtc.PeerConnection
+import org.webrtc.PeerConnectionFactory
+import org.webrtc.SdpObserver
+import org.webrtc.SessionDescription
+import org.webrtc.SurfaceTextureHelper
+import org.webrtc.SurfaceViewRenderer
+import org.webrtc.VideoTrack
 import java.util.UUID
 
 enum class CallState { IDLE, CALLING, INCOMING, CONNECTING, CONNECTED }
@@ -87,6 +87,14 @@ class CallManager(
 
     private val eglBase: EglBase by lazy { EglBase.create() }
     private val factory: PeerConnectionFactory by lazy {
+        // مقداردهی سراسری WebRTC (در نسخه‌های جدید باید یک‌بار قبل از factory صدا شود)
+        try {
+            PeerConnectionFactory.initialize(
+                PeerConnectionFactory.InitializationOptions
+                    .builder(context)
+                    .createInitializationOptions()
+            )
+        } catch (e: Exception) { /* اگر قبلاً مقداردهی شده باشد خطا طبیعی است */ }
         val audio = JavaAudioDeviceModule.builder(context).createAudioDeviceModule()
         val encoder = DefaultVideoEncoderFactory(eglBase.eglBaseContext, true, true)
         val decoder = DefaultVideoDecoderFactory(eglBase.eglBaseContext)
@@ -99,7 +107,7 @@ class CallManager(
 
     private var pc: PeerConnection? = null
     private var localStream: MediaStream? = null
-    private var capturer: stream.webrtc.android.VideoCapturer? = null
+    private var capturer: org.webrtc.VideoCapturer? = null
     private var remoteVideoTrack: VideoTrack? = null
 
     private var peerId = 0
@@ -467,7 +475,7 @@ class CallManager(
         }
 
         override fun onAddTrack(
-            receiver: stream.webrtc.android.RtpReceiver?,
+            receiver: org.webrtc.RtpReceiver?,
             streams: Array<out MediaStream>?,
         ) {
             val track = receiver?.track()
@@ -497,7 +505,7 @@ class CallManager(
         override fun onIceGatheringChange(p0: PeerConnection.IceGatheringState?) {}
         override fun onIceCandidatesRemoved(p0: Array<out IceCandidate>?) {}
         override fun onRemoveStream(p0: MediaStream?) {}
-        override fun onDataChannel(p0: stream.webrtc.android.DataChannel?) {}
+        override fun onDataChannel(p0: org.webrtc.DataChannel?) {}
         override fun onRenegotiationNeeded() {}
     }
 

@@ -45,7 +45,7 @@ import androidx.core.content.ContextCompat
 import ir.javadxpro.volexturn.call.CallManager
 import ir.javadxpro.volexturn.call.CallState
 import kotlinx.coroutines.delay
-import stream.webrtc.android.SurfaceViewRenderer
+import org.webrtc.SurfaceViewRenderer
 
 /**
  * پوشش تماس روی کل برنامه: زنگ ورودی یا صفحهٔ تماس جاری.
